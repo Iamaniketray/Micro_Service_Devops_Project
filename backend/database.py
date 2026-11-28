@@ -1,12 +1,12 @@
 import os
+from pathlib import Path
 
 import psycopg
+from dotenv import load_dotenv
 
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5432/portfolio_db",
-)
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 PROJECTS = [
     (
@@ -58,6 +58,8 @@ PROJECTS = [
 
 
 def get_connection():
+    if not DATABASE_URL:
+        raise RuntimeError("Set DATABASE_URL in the environment or portfolio-website/.env.")
     return psycopg.connect(DATABASE_URL, connect_timeout=3)
 
 
