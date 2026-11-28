@@ -1,11 +1,105 @@
+const API_ENDPOINTS = {
+    profile: 'http://localhost:8001/api/profile',
+    projects: 'http://localhost:8002/api/projects',
+    contact: 'http://localhost:8003/api/contact'
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initThemeToggle();
     initScrollEffects();
+    initApiContent();
     initContactForm();
     initRevealAnimations();
     updateFooterYear();
 });
+
+function initApiContent() {
+    const failures = [];
+    const load = async (name, url, update) => {
+        try {
+            update(await requestJson(url));
+        } catch (error) {
+            console.error(`${name} API could not be loaded.`, error);
+            failures.push(name);
+        }
+    };
+
+    Promise.all([
+        load('Profile', API_ENDPOINTS.profile, updateProfile),
+        load('Projects', API_ENDPOINTS.projects, updateProjects)
+    ]).then(() => {
+        if (failures.length) {
+            showNotification(`Live ${failures.join(' and ').toLowerCase()} data is unavailable. Showing the saved portfolio content.`, 'info');
+        }
+    });
+}
+
+async function requestJson(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok) {
+        throw new Error(data.detail || `Request failed with status ${response.status}.`);
+    }
+    return data;
+}
+
+function updateProfile(profile) {
+    document.querySelectorAll('[data-profile-field="name"]').forEach(element => {
+        element.textContent = profile.name;
+    });
+    document.querySelectorAll('[data-profile-field="role"]').forEach(element => {
+        const roleParts = profile.role.split(' & ');
+        if (roleParts.length === 2) {
+            const separator = document.createElement('span');
+            separator.textContent = '&';
+            element.replaceChildren(
+                document.createTextNode(`${roleParts[0]} `),
+                separator,
+                document.createTextNode(` ${roleParts[1]}`)
+            );
+        } else {
+            element.textContent = profile.role;
+        }
+    });
+    document.querySelectorAll('[data-profile-field="summary"]').forEach(element => {
+        element.textContent = profile.summary;
+    });
+    document.querySelectorAll('[data-profile-field="location"]').forEach(element => {
+        element.textContent = profile.location;
+    });
+}
+
+function updateProjects(projects) {
+    projects.forEach(project => {
+        const card = Array.from(document.querySelectorAll('.project-card'))
+            .find(element => element.dataset.projectSlug === project.slug);
+        if (!card) return;
+
+        const content = card.querySelector('.project-content');
+        if (!content) return;
+        const title = content.querySelector('h3');
+        const description = content.querySelector('p');
+        const category = content.querySelector('.project-meta span:first-child');
+        const technologies = content.querySelector('.project-tech');
+        if (title) title.textContent = project.title;
+        if (description) description.textContent = project.description;
+        if (category) category.textContent = project.category;
+        if (technologies) {
+            technologies.replaceChildren(...project.technologies.map(technology => {
+                const tag = document.createElement('span');
+                tag.textContent = technology;
+                return tag;
+            }));
+        }
+
+        const link = content.querySelector('.project-link');
+        if (link) {
+            if (project.repository_url) link.href = project.repository_url;
+            else link.remove();
+        }
+    });
+}
 
 function initNavigation() {
     const navbar = document.getElementById('navbar');
@@ -129,7 +223,7 @@ function initContactForm() {
     const form = document.getElementById('contact-form');
     if (!form) return;
 
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
         event.preventDefault();
         if (!form.reportValidity()) return;
         const formData = new FormData(form);
@@ -144,8 +238,18 @@ function initContactForm() {
 
         const body = `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}`;
         const mailto = `mailto:aniketbgs07@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        try {
+            await requestJson(API_ENDPOINTS.contact, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, subject, message })
+            });
+            showNotification('Your message was saved. Your email app should open with a copy ready to send.', 'success');
+        } catch (error) {
+            console.error('Contact API could not save the message.', error);
+            showNotification('The website could not save your message. Your email app will still open so you can send it directly.', 'error');
+        }
         window.location.href = mailto;
-        showNotification('Your email app should open with the message ready to send.', 'success');
     });
 }
 
