@@ -1,27 +1,28 @@
-# Aniket Kumar — Portfolio
+# Aniket Kumar Portfolio
 
-A responsive, single-page portfolio for Aniket Kumar, focused on Cloud, DevOps, DevSecOps, and AI/ML engineering. The original HTML and CSS design stays in place; the profile and project cards can now load from APIs, and contact form submissions are saved in PostgreSQL before the existing email-compose action runs.
+A responsive portfolio website backed by four small FastAPI services and a shared PostgreSQL database. The site keeps its saved profile and project content visible if the corresponding APIs are unavailable. Contact submissions are saved to PostgreSQL before the existing email-compose flow opens.
 
 ## Project structure
 
 ```text
 portfolio-website/
-├── backend/
-│   ├── common.py                 # Shared FastAPI setup and CORS
-│   ├── database.py               # PostgreSQL connection, tables, and starter content
-│   ├── requirements.txt
-│   └── services/
-│       ├── profile/main.py       # Profile API
-│       ├── projects/main.py      # Projects API
-│       ├── contact/main.py       # Contact form API
-│       └── health/main.py        # API/database health check
-├── app.js
-├── index.html
-├── style.css
-└── aniketphoto.png
+|-- backend/
+|   |-- common.py
+|   |-- database.py
+|   |-- requirements.txt
+|   `-- services/
+|       |-- profile/main.py
+|       |-- projects/main.py
+|       |-- contact/main.py
+|       `-- health/main.py
+|-- tests/
+|   `-- test_api.py
+|-- .env.example
+|-- .gitignore
+|-- app.js
+|-- index.html
+`-- style.css
 ```
-
-The four services run as separate FastAPI applications and use one local PostgreSQL database. The database tables and starter profile/project rows are created automatically when a service starts. Existing portfolio content remains visible if the profile or projects APIs are unavailable.
 
 ## Requirements
 
@@ -29,34 +30,44 @@ The four services run as separate FastAPI applications and use one local Postgre
 - PostgreSQL
 - A modern browser
 
-## Run locally
+## Local setup
 
-### 1. Create the database
+Run these commands from the `portfolio-website` directory in PowerShell.
 
-Start PostgreSQL, then create the portfolio database once:
-
-```powershell
-psql -U postgres -c "CREATE DATABASE portfolio_db;"
-```
-
-The default connection is `postgresql://postgres:postgres@localhost:5432/portfolio_db`. If your PostgreSQL username, password, host, or port differs, set `DATABASE_URL` in each backend terminal before starting that service. For example:
-
-```powershell
-$env:DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/portfolio_db"
-```
-
-### 2. Install the backend dependencies
-
-From the `portfolio-website` directory:
+### 1. Create a virtual environment and install dependencies
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
-### 3. Start the four services
+### 2. Configure PostgreSQL
 
-Open four PowerShell terminals in the `portfolio-website` directory. Set `DATABASE_URL` in each terminal if you are not using the default connection, then run one command per terminal:
+Create a PostgreSQL database named `portfolio_db`:
+
+```powershell
+psql -U postgres -c "CREATE DATABASE portfolio_db;"
+```
+
+Then copy the example environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and set `DATABASE_URL` to your PostgreSQL connection string. For example:
+
+```text
+DATABASE_URL=postgresql://your_user:your_password@localhost:5432/portfolio_db
+```
+
+The backend loads `.env` automatically. Environment variables already set by the shell take precedence. Keep `.env` private; it is excluded by `.gitignore`.
+
+The services create their tables and insert starter profile and project rows when they start. Existing rows are not overwritten.
+
+### 3. Start the services
+
+Open four PowerShell terminals in the project directory and run one command in each:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn backend.services.profile.main:app --reload --port 8001
@@ -74,30 +85,38 @@ Open four PowerShell terminals in the `portfolio-website` directory. Set `DATABA
 .\.venv\Scripts\python.exe -m uvicorn backend.services.health.main:app --reload --port 8004
 ```
 
-Each service has interactive API documentation at `/docs` on its port. The health endpoint is `http://localhost:8004/health`.
+Each service provides interactive documentation at `/docs`. The health endpoint is `http://localhost:8004/health`.
 
 ### 4. Serve the website
 
-Open another terminal in the `portfolio-website` directory:
+In another terminal, run:
 
 ```powershell
 py -m http.server 5500
 ```
 
-Visit `http://localhost:5500`. Serving the site over HTTP allows the browser to call the local APIs. If an API is unavailable, the original profile and project content stays on screen; the contact form still opens the prefilled email as a fallback.
+Open `http://localhost:5500` in a browser. The frontend calls the profile, projects, and contact APIs on `localhost` ports 8001, 8002, and 8003.
 
 ## API routes
 
-| Service | Route | Purpose |
+| Service | Method and route | Purpose |
 | --- | --- | --- |
-| Profile | `GET http://localhost:8001/api/profile` | Read profile name, role, location, and summary |
-| Projects | `GET http://localhost:8002/api/projects` | Read the portfolio project cards |
-| Contact | `POST http://localhost:8003/api/contact` | Validate and save a contact message |
-| Health | `GET http://localhost:8004/health` | Check API and PostgreSQL connectivity |
+| Profile | `GET /api/profile` | Read the portfolio profile |
+| Projects | `GET /api/projects` | Read project cards |
+| Contact | `POST /api/contact` | Validate and save a contact message |
+| Health | `GET /health` | Check API and PostgreSQL connectivity |
+
+## Run automated tests
+
+The tests use mocked database connections, so PostgreSQL does not need to be running:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
 
 ## Existing features
 
-- Responsive single-page layout, navigation, and project links.
-- Accessible light/dark theme toggle with saved preference.
-- Scroll-to-section navigation, reveal animations, and back-to-top button.
-- Contact form validates fields, saves the message when the Contact service is available, and opens a prefilled email for the existing email-compose flow.
+- Responsive single-page layout with navigation and project links.
+- Light/dark theme toggle with saved preference.
+- Scroll-to-section navigation, reveal animations, and a back-to-top button.
+- Contact form validation, database persistence, and prefilled email fallback.
