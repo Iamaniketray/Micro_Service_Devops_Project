@@ -7,24 +7,24 @@ A responsive portfolio website backed by four small FastAPI services and a share
 ```text
 portfolio-website/
 |-- backend/
+|   |-- services/
+|   |   |-- contact/main.py
+|   |   |-- health/main.py
+|   |   |-- profile/main.py
+|   |   `-- projects/main.py
 |   |-- common.py
 |   |-- database.py
-|   |-- requirements.txt
-|   `-- services/
-|       |-- profile/main.py
-|       |-- projects/main.py
-|       |-- contact/main.py
-|       `-- health/main.py
-|-- configure_frontend.py
+|   `-- requirements.txt
 |-- tests/
-|   |-- frontend.test.js
 |   |-- test_api.py
-|   `-- test_frontend_config.py
+|   |-- test_frontend_config.py
+|   `-- frontend.test.js
 |-- .env.example
-|-- .gitignore
 |-- app.js
+|-- configure_frontend.py
 |-- index.html
-`-- style.css
+|-- style.css
+`-- aniketphoto.png
 ```
 
 ## Requirements
