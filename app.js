@@ -1,8 +1,5 @@
-const API_ENDPOINTS = {
-    profile: 'http://localhost:8001/api/profile',
-    projects: 'http://localhost:8002/api/projects',
-    contact: 'http://localhost:8003/api/contact'
-};
+const API_ENDPOINTS = window.PORTFOLIO_API_ENDPOINTS || {};
+const REQUEST_TIMEOUT_MS = 10000;
 
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
@@ -36,12 +33,42 @@ function initApiContent() {
 }
 
 async function requestJson(url, options) {
-    const response = await fetch(url, options);
-    const data = await response.json();
-    if (!response.ok) {
-        throw new Error(data.detail || `Request failed with status ${response.status}.`);
+    if (!url) {
+        throw new Error('This API endpoint is not configured.');
     }
-    return data;
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        const contentType = response.headers.get('content-type') || '';
+        if (!/(application\/json|[\w.+-]+\+json)/i.test(contentType)) {
+            throw new Error(`The API returned a non-JSON response (HTTP ${response.status}).`);
+        }
+
+        let data;
+        try {
+            data = await response.json();
+        } catch {
+            throw new Error(`The API returned invalid JSON (HTTP ${response.status}).`);
+        }
+
+        if (!response.ok) {
+            const detail = data && typeof data.detail === 'string' ? data.detail : '';
+            throw new Error(detail || `Request failed with status ${response.status}.`);
+        }
+        return data;
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            throw new Error(`The API request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds.`);
+        }
+        throw error;
+    } finally {
+        window.clearTimeout(timeout);
+    }
 }
 
 function updateProfile(profile) {
@@ -70,35 +97,132 @@ function updateProfile(profile) {
     });
 }
 
+function createProjectCard(project, index) {
+    const card = document.createElement('article');
+    card.className = 'project-card reveal';
+    card.dataset.projectSlug = project.slug;
+
+    const artwork = document.createElement('div');
+    artwork.className = 'project-art project-art--portfolio';
+    const artworkLabel = document.createElement('span');
+    artworkLabel.className = 'project-art-label';
+    artworkLabel.textContent = `PROJECT / ${String(index + 1).padStart(2, '0')}`;
+    const illustration = document.createElement('div');
+    illustration.className = 'portfolio-art';
+    const monogram = document.createElement('span');
+    monogram.className = 'portfolio-monogram';
+    monogram.textContent = project.title.slice(0, 2).toUpperCase();
+    const caption = document.createElement('span');
+    caption.className = 'portfolio-caption';
+    caption.textContent = 'IDEA → BUILD → SHARE';
+    illustration.append(monogram, caption);
+    artwork.append(artworkLabel, illustration);
+
+    const content = document.createElement('div');
+    content.className = 'project-content';
+    const metadata = document.createElement('div');
+    metadata.className = 'project-meta';
+    const category = document.createElement('span');
+    const number = document.createElement('span');
+    metadata.append(category, number);
+    const title = document.createElement('h3');
+    const description = document.createElement('p');
+    const technologies = document.createElement('div');
+    technologies.className = 'project-tech';
+    content.append(metadata, title, description, technologies);
+    card.append(artwork, content);
+
+    updateProjectCard(card, project, index);
+    return card;
+}
+
+function getSafeRepositoryUrl(repositoryUrl) {
+    if (typeof repositoryUrl !== 'string' || !repositoryUrl.trim()) return null;
+    try {
+        const url = new URL(repositoryUrl);
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
+function updateProjectCard(card, project, index) {
+    card.dataset.projectSlug = project.slug;
+    const content = card.querySelector('.project-content');
+    if (!content) return;
+
+    const title = content.querySelector('h3');
+    const description = content.querySelector('p');
+    const metadata = content.querySelector('.project-meta');
+    const category = metadata?.querySelector('span:first-child');
+    const number = metadata?.querySelector('span:last-child');
+    const technologies = content.querySelector('.project-tech');
+    if (title) title.textContent = project.title;
+    if (description) description.textContent = project.description;
+    if (category) category.textContent = project.category;
+    if (number) number.textContent = String(index + 1).padStart(2, '0');
+    if (technologies) {
+        technologies.replaceChildren(...project.technologies.map(technology => {
+            const tag = document.createElement('span');
+            tag.textContent = technology;
+            return tag;
+        }));
+    }
+
+    let links = content.querySelector('.project-links');
+    const repositoryUrl = getSafeRepositoryUrl(project.repository_url);
+    if (!repositoryUrl) {
+        links?.remove();
+        return;
+    }
+
+    if (!links) {
+        links = document.createElement('div');
+        links.className = 'project-links';
+        content.append(links);
+    }
+    let link = links.querySelector('.project-link');
+    if (!link) {
+        link = document.createElement('a');
+        link.className = 'project-link';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const icon = document.createElement('i');
+        icon.className = 'fab fa-github';
+        icon.setAttribute('aria-hidden', 'true');
+        link.append(icon, document.createTextNode(' View code'));
+        links.append(link);
+    }
+    link.href = repositoryUrl;
+}
+
 function updateProjects(projects) {
-    projects.forEach(project => {
-        const card = Array.from(document.querySelectorAll('.project-card'))
-            .find(element => element.dataset.projectSlug === project.slug);
-        if (!card) return;
+    if (!Array.isArray(projects)) {
+        throw new Error('The projects API response must be a list.');
+    }
+    if (projects.some(project => (
+        !project ||
+        typeof project.slug !== 'string' ||
+        typeof project.title !== 'string' ||
+        !Array.isArray(project.technologies)
+    ))) {
+        throw new Error('The projects API returned an invalid project.');
+    }
 
-        const content = card.querySelector('.project-content');
-        if (!content) return;
-        const title = content.querySelector('h3');
-        const description = content.querySelector('p');
-        const category = content.querySelector('.project-meta span:first-child');
-        const technologies = content.querySelector('.project-tech');
-        if (title) title.textContent = project.title;
-        if (description) description.textContent = project.description;
-        if (category) category.textContent = project.category;
-        if (technologies) {
-            technologies.replaceChildren(...project.technologies.map(technology => {
-                const tag = document.createElement('span');
-                tag.textContent = technology;
-                return tag;
-            }));
-        }
+    const grid = document.querySelector('.projects-grid');
+    if (!grid) return;
 
-        const link = content.querySelector('.project-link');
-        if (link) {
-            if (project.repository_url) link.href = project.repository_url;
-            else link.remove();
-        }
+    const existingCards = new Map(
+        Array.from(grid.querySelectorAll('.project-card'))
+            .map(card => [card.dataset.projectSlug, card])
+    );
+    const cards = projects.map((project, index) => {
+        const card = existingCards.get(project.slug) || createProjectCard(project, index);
+        updateProjectCard(card, project, index);
+        return card;
     });
+    grid.replaceChildren(...cards);
+    initRevealAnimations(cards);
 }
 
 function initNavigation() {
@@ -253,8 +377,8 @@ function initContactForm() {
     });
 }
 
-function initRevealAnimations() {
-    const elements = document.querySelectorAll('.reveal');
+function initRevealAnimations(elements = document.querySelectorAll('.reveal')) {
+    if (!elements.length) return;
     if (!('IntersectionObserver' in window)) {
         elements.forEach(element => element.classList.add('is-visible'));
         return;

@@ -15,8 +15,11 @@ portfolio-website/
 |       |-- projects/main.py
 |       |-- contact/main.py
 |       `-- health/main.py
+|-- configure_frontend.py
 |-- tests/
-|   `-- test_api.py
+|   |-- frontend.test.js
+|   |-- test_api.py
+|   `-- test_frontend_config.py
 |-- .env.example
 |-- .gitignore
 |-- app.js
@@ -28,6 +31,7 @@ portfolio-website/
 
 - Python 3.10 or newer
 - PostgreSQL
+- Node.js 18 or newer to run the frontend tests
 - A modern browser
 
 ## Local setup
@@ -37,7 +41,7 @@ Run these commands from the `portfolio-website` directory in PowerShell.
 ### 1. Create a virtual environment and install dependencies
 
 ```powershell
-py -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
@@ -60,6 +64,14 @@ Edit `.env` and set `DATABASE_URL` to your PostgreSQL connection string. For exa
 ```text
 DATABASE_URL=postgresql://your_user:your_password@localhost:5432/portfolio_db
 ```
+
+Set `PROFILE_API_URL`, `PROJECTS_API_URL`, and `CONTACT_API_URL` in the same file to the URLs where each API service will run. The example file contains the local development URLs. Generate the frontend's runtime configuration after editing `.env`:
+
+```powershell
+.\.venv\Scripts\python.exe configure_frontend.py
+```
+
+This creates `api-config.js`, which is ignored by Git. Run the generator again whenever the API URLs change.
 
 The backend loads `.env` automatically. Environment variables already set by the shell take precedence. Keep `.env` private; it is excluded by `.gitignore`.
 
@@ -92,10 +104,10 @@ Each service provides interactive documentation at `/docs`. The health endpoint 
 In another terminal, run:
 
 ```powershell
-py -m http.server 5500
+python -m http.server 5500
 ```
 
-Open `http://localhost:5500` in a browser. The frontend calls the profile, projects, and contact APIs on `localhost` ports 8001, 8002, and 8003.
+Open `http://localhost:5500` in a browser. The frontend API URLs come from `PROFILE_API_URL`, `PROJECTS_API_URL`, and `CONTACT_API_URL` in the generated configuration.
 
 ## API routes
 
@@ -112,6 +124,7 @@ The tests use mocked database connections, so PostgreSQL does not need to be run
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+node --test tests\frontend.test.js
 ```
 
 ## Existing features
