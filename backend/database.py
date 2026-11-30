@@ -114,12 +114,13 @@ def initialize_database():
             ON CONFLICT (id) DO NOTHING
             """
         )
-        connection.executemany(
-            """
-            INSERT INTO projects (
-                slug, display_order, category, title, description,
-                technologies, repository_url
-            )
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO projects (
+                    slug, display_order, category, title, description,
+                    technologies, repository_url
+                )
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (slug) DO NOTHING
             """,

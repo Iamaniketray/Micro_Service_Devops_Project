@@ -1,0 +1,87 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: portfolio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  profile:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: portfolio-profile
+    restart: unless-stopped
+    command: uvicorn backend.services.profile.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "8001:8000"
+    depends_on:
+      - postgres
+
+  projects:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: portfolio-projects
+    restart: unless-stopped
+    command: uvicorn backend.services.projects.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "8002:8000"
+    depends_on:
+      - postgres
+
+  contact:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: portfolio-contact
+    restart: unless-stopped
+    command: uvicorn backend.services.contact.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "8003:8000"
+    depends_on:
+      - postgres
+
+  health:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: portfolio-health
+    restart: unless-stopped
+    command: uvicorn backend.services.health.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "8004:8000"
+    depends_on:
+      - postgres
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: portfolio-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - profile
+      - projects
+      - contact
+      - health
+
+volumes:
+  postgres_data:
