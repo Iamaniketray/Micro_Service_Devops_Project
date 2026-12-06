@@ -1,5 +1,5 @@
 FROM nginx:alpine
-
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 WORKDIR /usr/share/nginx/html
 
 COPY index.html .

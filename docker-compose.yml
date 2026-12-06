@@ -1,3 +1,4 @@
+
 services:
 
   postgres:
@@ -8,8 +9,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -22,8 +21,6 @@ services:
     command: uvicorn backend.services.profile.main:app --host 0.0.0.0 --port 8000
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-    ports:
-      - "8001:8000"
     depends_on:
       - postgres
 
@@ -36,8 +33,6 @@ services:
     command: uvicorn backend.services.projects.main:app --host 0.0.0.0 --port 8000
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-    ports:
-      - "8002:8000"
     depends_on:
       - postgres
 
@@ -50,8 +45,6 @@ services:
     command: uvicorn backend.services.contact.main:app --host 0.0.0.0 --port 8000
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-    ports:
-      - "8003:8000"
     depends_on:
       - postgres
 
@@ -64,8 +57,6 @@ services:
     command: uvicorn backend.services.health.main:app --host 0.0.0.0 --port 8000
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-    ports:
-      - "8004:8000"
     depends_on:
       - postgres
 
