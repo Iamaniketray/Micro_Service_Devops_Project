@@ -4,3 +4,22 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+crash.*.log
+
+# Terraform lock file - KEEP THIS
+# .terraform.lock.hcl
+
+# Environment variables
+.env
+.env.*
+
+# OS files
+.DS_Store
