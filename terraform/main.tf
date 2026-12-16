@@ -10,8 +10,6 @@ resource "aws_vpc" "main" {
   }
 }
 
-
-
 # Public subnet for frontend
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
@@ -24,10 +22,6 @@ resource "aws_subnet" "public" {
   }
 }
 
-
-
-
-
 # Private subnet for backend and database
 resource "aws_subnet" "private" {
   vpc_id            = aws_vpc.main.id
@@ -39,10 +33,6 @@ resource "aws_subnet" "private" {
   }
 }
 
-
-
-
-
 # Internet Gateway
 resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
@@ -51,10 +41,6 @@ resource "aws_internet_gateway" "main" {
     Name = "${var.project_name}-igw"
   }
 }
-
-
-
-
 
 # Public route table
 resource "aws_route_table" "public" {
@@ -70,12 +56,31 @@ resource "aws_route_table" "public" {
   }
 }
 
-
 resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
   route_table_id = aws_route_table.public.id
 }
 
+# Elastic IP for NAT Gateway
+resource "aws_eip" "nat" {
+  domain = "vpc"
+
+  tags = {
+    Name = "${var.project_name}-nat-eip"
+  }
+}
+
+# NAT Gateway in public subnet
+resource "aws_nat_gateway" "main" {
+  allocation_id = aws_eip.nat.id
+  subnet_id     = aws_subnet.public.id
+
+  tags = {
+    Name = "${var.project_name}-nat-gateway"
+  }
+
+  depends_on = [aws_internet_gateway.main]
+}
 
 # Private route table
 resource "aws_route_table" "private" {
@@ -86,21 +91,17 @@ resource "aws_route_table" "private" {
   }
 }
 
-
-
-
-
-
 resource "aws_route_table_association" "private" {
   subnet_id      = aws_subnet.private.id
   route_table_id = aws_route_table.private.id
 }
 
-
-
-
-
-
+# Allow private subnet outbound internet through NAT
+resource "aws_route" "private_nat" {
+  route_table_id         = aws_route_table.private.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.main.id
+}
 
 # Frontend Security Group
 resource "aws_security_group" "frontend_sg" {
@@ -114,6 +115,13 @@ resource "aws_security_group" "frontend_sg" {
     to_port     = 22
     protocol    = "tcp"
     cidr_blocks = [var.ssh_allowed_cidr]
+  }
+  ingress {
+    description     = "SSH from EC2 Instance Connect"
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    prefix_list_ids = ["pl-0e4bcff02b13bef1e"]
   }
 
   ingress {
@@ -144,37 +152,49 @@ resource "aws_security_group" "frontend_sg" {
   }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # Backend Security Group
 resource "aws_security_group" "backend_sg" {
   name        = "${var.project_name}-backend-sg"
   description = "Allow traffic only from frontend"
   vpc_id      = aws_vpc.main.id
 
+  # Profile API
   ingress {
-    description     = "Backend API from frontend"
-    from_port       = 8000
-    to_port         = 8000
+    description     = "Profile API from frontend"
+    from_port       = 8001
+    to_port         = 8001
     protocol        = "tcp"
     security_groups = [aws_security_group.frontend_sg.id]
   }
 
+  # Projects API
+  ingress {
+    description     = "Projects API from frontend"
+    from_port       = 8002
+    to_port         = 8002
+    protocol        = "tcp"
+    security_groups = [aws_security_group.frontend_sg.id]
+  }
+
+  # Contact API
+  ingress {
+    description     = "Contact API from frontend"
+    from_port       = 8003
+    to_port         = 8003
+    protocol        = "tcp"
+    security_groups = [aws_security_group.frontend_sg.id]
+  }
+
+  # Health API
+  ingress {
+    description     = "Health API from frontend"
+    from_port       = 8004
+    to_port         = 8004
+    protocol        = "tcp"
+    security_groups = [aws_security_group.frontend_sg.id]
+  }
+
+  # SSH through frontend
   ingress {
     description     = "SSH through frontend"
     from_port       = 22
@@ -195,10 +215,35 @@ resource "aws_security_group" "backend_sg" {
   }
 }
 
+# SSM API endpoint
+resource "aws_vpc_endpoint" "ssm" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${var.aws_region}.ssm"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = [aws_subnet.private.id]
+  security_group_ids  = [aws_security_group.ssm_vpce_sg.id]
+  private_dns_enabled = true
+}
 
+# SSM Messages endpoint
+resource "aws_vpc_endpoint" "ssmmessages" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${var.aws_region}.ssmmessages"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = [aws_subnet.private.id]
+  security_group_ids  = [aws_security_group.ssm_vpce_sg.id]
+  private_dns_enabled = true
+}
 
-
-
+# EC2 Messages endpoint
+resource "aws_vpc_endpoint" "ec2messages" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${var.aws_region}.ec2messages"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = [aws_subnet.private.id]
+  security_group_ids  = [aws_security_group.ssm_vpce_sg.id]
+  private_dns_enabled = true
+}
 
 # Frontend EC2 Instance
 resource "aws_instance" "frontend" {
@@ -207,6 +252,7 @@ resource "aws_instance" "frontend" {
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.frontend_sg.id]
   key_name                    = var.key_name
+  iam_instance_profile        = aws_iam_instance_profile.frontend_profile.name
   associate_public_ip_address = true
 
   root_block_device {
@@ -227,10 +273,6 @@ resource "aws_instance" "frontend" {
   }
 }
 
-
-
-
-
 # Backend EC2 Instance
 resource "aws_instance" "backend" {
   ami                    = var.ami_id
@@ -238,6 +280,7 @@ resource "aws_instance" "backend" {
   subnet_id              = aws_subnet.private.id
   vpc_security_group_ids = [aws_security_group.backend_sg.id]
   key_name               = var.key_name
+  iam_instance_profile   = aws_iam_instance_profile.backend_profile.name
 
   associate_public_ip_address = false
 
@@ -258,3 +301,94 @@ resource "aws_instance" "backend" {
     Role        = "backend-database"
   }
 }
+
+
+# IAM role for Frontend Systems Manager access
+resource "aws_iam_role" "frontend_ssm_role" {
+  name = "${var.project_name}-frontend-ssm-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action = "sts:AssumeRole"
+      Effect = "Allow"
+      Principal = {
+        Service = "ec2.amazonaws.com"
+      }
+    }]
+  })
+}
+
+# Attach AWS-managed SSM permissions
+resource "aws_iam_role_policy_attachment" "frontend_ssm_policy" {
+  role       = aws_iam_role.frontend_ssm_role.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Instance profile for Frontend EC2
+resource "aws_iam_instance_profile" "frontend_profile" {
+  name = "${var.project_name}-frontend-profile"
+  role = aws_iam_role.frontend_ssm_role.name
+}
+# IAM role for Systems Manager access
+resource "aws_iam_role" "backend_ssm_role" {
+  name = "${var.project_name}-backend-ssm-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action = "sts:AssumeRole"
+      Effect = "Allow"
+      Principal = {
+        Service = "ec2.amazonaws.com"
+      }
+    }]
+  })
+}
+
+# Attach AWS-managed SSM permissions
+resource "aws_iam_role_policy_attachment" "backend_ssm_policy" {
+  role       = aws_iam_role.backend_ssm_role.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Instance profile connects the AWS role to EC2
+resource "aws_iam_instance_profile" "backend_profile" {
+  name = "${var.project_name}-backend-profile"
+  role = aws_iam_role.backend_ssm_role.name
+}
+
+# Security Group for SSM VPC Endpoints
+resource "aws_security_group" "ssm_vpce_sg" {
+  name        = "${var.project_name}-ssm-endpoint-sg"
+  description = "Allow HTTPS from backend EC2 to SSM endpoints"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description     = "HTTPS from frontend EC2"
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [aws_security_group.frontend_sg.id]
+  }
+
+  ingress {
+    description     = "HTTPS from backend EC2"
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [aws_security_group.backend_sg.id]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "${var.project_name}-ssm-endpoint-sg"
+  }
+}
+
