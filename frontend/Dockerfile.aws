@@ -1,0 +1,37 @@
+
+# Stage 1: Generate frontend API configuration
+FROM python:3.12-alpine AS config-builder
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir "python-dotenv>=1.0,<2"
+
+COPY configure_frontend.py .
+
+ARG PROFILE_API_URL
+ARG PROJECTS_API_URL
+ARG CONTACT_API_URL
+
+ENV PROFILE_API_URL=${PROFILE_API_URL}
+ENV PROJECTS_API_URL=${PROJECTS_API_URL}
+ENV CONTACT_API_URL=${CONTACT_API_URL}
+
+RUN python configure_frontend.py
+
+# Stage 2: Build Nginx frontend
+FROM nginx:alpine
+
+ENV NGINX_ENVSUBST_FILTER=^BACKEND_PRIVATE_IP$
+
+COPY frontend/nginx.aws.conf.template /etc/nginx/templates/default.conf.template
+
+WORKDIR /usr/share/nginx/html
+
+COPY index.html .
+COPY style.css .
+COPY app.js .
+COPY aniketphoto.png .
+
+COPY --from=config-builder /app/api-config.js ./api-config.js
+
+EXPOSE 80

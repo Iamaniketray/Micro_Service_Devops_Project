@@ -1,4 +1,43 @@
 # Aniket Kumar Portfolio
+### AWS EC2 Deployment Architecture
+
+The application is deployed across two separate EC2 instances inside a custom AWS VPC.
+
+**Frontend EC2**
+- Runs the Nginx-based frontend.
+- Listens on port 80.
+- Proxies API requests to the backend using its private IP.
+
+Start the frontend:
+
+```bash
+docker compose -f docker-compose.frontend.yml up -d --build
+```
+
+**Backend EC2**
+- Runs PostgreSQL and four FastAPI microservices.
+- Uses a Docker named volume for PostgreSQL persistence.
+- Exposes the APIs on ports 8001–8004.
+
+Start the backend:
+
+```bash
+docker compose -f docker-compose.backend.yml up -d --build
+```
+
+**Network communication**
+
+| Component | Port |
+|---|---:|
+| Frontend / Nginx | 80 |
+| Profile API | 8001 |
+| Projects API | 8002 |
+| Contact API | 8003 |
+| Health API | 8004 |
+| PostgreSQL | 5432 (internal Docker network) |
+
+Backend API access is restricted through the AWS Security Group to traffic originating from the frontend security group.
+
 
 A responsive portfolio website backed by four small FastAPI services and a shared PostgreSQL database. The site keeps its saved profile and project content visible if the corresponding APIs are unavailable. Contact submissions are saved to PostgreSQL before the existing email-compose flow opens.
 
