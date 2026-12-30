@@ -1,0 +1,11 @@
+
+services:
+  frontend:
+    image: aniket20072/portfolio-frontend:${IMAGE_TAG:?Set IMAGE_TAG}
+    container_name: portfolio-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    environment:
+      BACKEND_PRIVATE_IP: ${BACKEND_PRIVATE_IP:?Set BACKEND_PRIVATE_IP}
+

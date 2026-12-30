@@ -23,3 +23,9 @@ crash.*.log
 
 # OS files
 .DS_Store
+# Generated frontend configuration
+**/api-config.js
+
+# Local diagnostic output
+terraform/ec2*
+**/api-config.js

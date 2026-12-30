@@ -1,0 +1,64 @@
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: portfolio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  profile:
+    image: aniket20072/portfolio-backend:${IMAGE_TAG:?Set IMAGE_TAG}
+    container_name: portfolio-profile
+    restart: unless-stopped
+    command: uvicorn backend.services.profile.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      - postgres
+    ports:
+      - "8001:8000"
+
+  projects:
+    image: aniket20072/portfolio-backend:${IMAGE_TAG:?Set IMAGE_TAG}
+    container_name: portfolio-projects
+    restart: unless-stopped
+    command: uvicorn backend.services.projects.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      - postgres
+    ports:
+      - "8002:8000"
+
+  contact:
+    image: aniket20072/portfolio-backend:${IMAGE_TAG:?Set IMAGE_TAG}
+    container_name: portfolio-contact
+    restart: unless-stopped
+    command: uvicorn backend.services.contact.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      - postgres
+    ports:
+      - "8003:8000"
+
+  health:
+    image: aniket20072/portfolio-backend:${IMAGE_TAG:?Set IMAGE_TAG}
+    container_name: portfolio-health
+    restart: unless-stopped
+    command: uvicorn backend.services.health.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      - postgres
+    ports:
+      - "8004:8000"
+
+volumes:
+  postgres_data:
+
