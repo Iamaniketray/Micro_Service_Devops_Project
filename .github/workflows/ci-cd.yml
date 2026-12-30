@@ -175,9 +175,9 @@ jobs:
                 "set -e",
                 "cd /home/ssm-user/Micro_Service_Devops_Project-CD",
                 "export IMAGE_TAG=${GITHUB_SHA}",
-                "docker compose --env-file .env -f docker-compose.backend.yml pull",
-                "docker compose --env-file .env -f docker-compose.backend.yml up -d",
-                "docker compose --env-file .env -f docker-compose.backend.yml ps"
+                                "docker compose -p micro_service_devops_project --env-file .env -f docker-compose.backend.yml pull",
+                "docker compose -p micro_service_devops_project --env-file .env -f docker-compose.backend.yml up -d",
+                "docker compose -p micro_service_devops_project --env-file .env -f docker-compose.backend.yml ps"
               ]
             }
           }
@@ -241,9 +241,9 @@ jobs:
                 "cd /home/ssm-user/Micro_Service_Devops_Project-CD",
                 "export IMAGE_TAG=${GITHUB_SHA}",
                 "export BACKEND_PRIVATE_IP=10.0.2.59",
-                "docker compose --env-file .env -f docker-compose.frontend.yml pull",
-                "docker compose --env-file .env -f docker-compose.frontend.yml up -d",
-                "docker compose --env-file .env -f docker-compose.frontend.yml ps"
+                "docker compose -p micro_service_devops_project --env-file .env -f docker-compose.frontend.yml pull",
+                "docker compose -p micro_service_devops_project --env-file .env -f docker-compose.frontend.yml up -d",
+                "docker compose -p micro_service_devops_project --env-file .env -f docker-compose.frontend.yml ps"
               ]
             }
           }
